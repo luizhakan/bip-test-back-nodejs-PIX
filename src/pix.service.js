@@ -5,7 +5,7 @@ class PixService {
   constructor() {
     this.cache = null;
     this.lastFetch = 0;
-    this.ttl = (process.env.CACHE_TTL_SECONDS || 60) * 1000;
+    this.ttl = (process.env.CACHE_TTL_SECONDS || 60) * 50;
   }
 
   /**
