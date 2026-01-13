@@ -1,116 +1,57 @@
-# 🚀 Desafio Técnico Sênior – Backend PIX (Node.js)
+# 🚀 Desafio Técnico Sênior – Backend PIX (Resolvido)
 
-## ⚠️ IMPORTANTE – LEIA ANTES DE COMEÇAR
-Este desafio **DEVE** ser realizado a partir do **TEMPLATE deste repositório**.
-
-❌ **NÃO FAÇA FORK**
-- Forks **não serão avaliados**
-- Crie um **novo repositório a partir do template**
-- Cada candidato deve possuir **repositório próprio**
+Este repositório contém a resolução do desafio técnico para o orquestrador de serviços PIX. A solução foca em **arquitetura limpa**, **resiliência extrema** e **testabilidade** num ambiente Node.js moderno.
 
 ---
 
-## 🧠 Contexto de Negócio
+## 🧠 Diagnóstico do Incidente (Post-Mortem)
 
-Você faz parte de um time responsável por um **orquestrador de serviços PIX** de uma instituição financeira.
+A análise do comportamento intermitente de "404 - Not Found" e instabilidade revelou três causas principais:
 
-O serviço consome **dados públicos do Banco Central do Brasil** para:
-- Consultar participantes PIX
-- Validar ISPB
-- Apoiar decisões de negócio
-
-Recentemente, um **incidente intermitente em produção** foi reportado:
-- ISPBs válidos retornam **404**
-- O erro **não acontece sempre**
-- Logs são inconclusivos
-
-Sua missão é **investigar, corrigir e evoluir o serviço**.
+1.  **Stale Cache (Cache Estático):** A aplicação original carregava a lista de participantes apenas no arranque (`startup`). Novos participantes adicionados pelo Banco Central após o deploy não eram reconhecidos, gerando falsos 404.
+2.  **Type Mismatch (Erro de Tipagem):** A comparação entre o ISPB da URL (`String`) e o da API (por vezes `Number`) utilizava igualdade estrita (`===`), falhando silenciosamente.
+3.  **Falta de Resiliência:** Falhas na API do Banco Central resultavam em erros não tratados ou indisponibilidade total do serviço.
 
 ---
 
-## 🎯 Objetivo do Desafio
+## 🛡️ Solução Implementada
 
-Avaliar:
-- Capacidade de diagnóstico
-- Conhecimento do produto PIX
-- Arquitetura e qualidade de código
-- Testes automatizados
-- Resiliência e boas práticas
+Para resolver os problemas e elevar o nível da aplicação, foi implementada uma arquitetura robusta com múltiplas camadas de proteção:
 
----
+### 1. Cache Inteligente com TTL
+Implementação do padrão *Singleton* com *Time-To-Live* (TTL).
+- O cache é renovado automaticamente a cada **60 segundos** (configurável).
+- Garante dados frescos sem exceder os limites de rate-limit do Banco Central.
 
-## 🧱 Stack Base
-- Node.js 18+
-- TypeScript
-- Express
-- Jest
-- Docker / Docker Compose
+### 2. Estratégia de Resiliência em 3 Níveis (Fallback)
+O sistema foi desenhado para **nunca falhar** silenciosamente. Em caso de erro na API do BCB, o serviço degrada graciosamente:
+1.  **Nível 1 (Ideal):** Busca dados frescos da API do BCB.
+2.  **Nível 2 (Stale Cache):** Se a API cair, reutiliza o último cache válido em memória (mesmo expirado).
+3.  **Nível 3 (Disaster Recovery):** Se não houver cache (ex: crash/restart durante queda do BCB), o sistema ativa o **Modo de Segurança**, servindo dados de **Mocks estáticos**.
+    - *Nota:* As respostas neste modo incluem a flag `isMock: true` para transparência com o cliente.
 
----
-
-## 🔌 Fonte de Dados (PÚBLICA)
-
-Dados públicos do PIX:
-https://www.bcb.gov.br/estabilidadefinanceira/mais-com-pix
-
-⚠️ Não há autenticação, SLA ou contrato estável.
+### 3. Sanitização e Segurança
+- Correção da comparação de ISPB para garantir consistência de tipos (`String` vs `String`).
+- Tratamento de erros HTTP semânticos (503 Service Unavailable apenas se todas as estratégias falharem).
 
 ---
 
-## 🐞 Endpoint com BUG proposital
+## 🛠️ Decisões Técnicas
 
-```
-GET /pix/participants/:ispb
-```
-
-### Problema observado
-- Retorna 404 para ISPBs válidos
-- Comportamento intermitente
-
-⚠️ **O bug NÃO está documentado**
-Você deve descobrir a causa.
+- **ES Modules (Native):** Migração total para o sistema de módulos moderno do Node.js (`import`/`export`), alinhado com o ecossistema atual.
+- **Jest + Native ESM:** Configuração avançada de testes utilizando `unstable_mockModule` para mockar dependências em módulos ES nativos, sem necessidade de transpilers pesados (Babel/TS).
+- **Separação de Responsabilidades:**
+    - `server.js`: Entry point e gestão de porta.
+    - `app.js`: Definição da aplicação Express (facilitando testes de integração com Supertest).
+    - `pix.service.js`: Lógica de negócio, cache e acesso a dados isolados.
 
 ---
 
-## 🧪 O que esperamos do candidato
+## ▶️ Como Executar
 
-### Obrigatório
-1. Diagnóstico claro do problema
-2. Correção do bug
-3. Testes unitários e de integração
-4. Explicação técnica das decisões
-5. Código limpo e organizado
+### Pré-requisitos
+- Node.js 18+ (Recomendado: v20 ou v22)
 
-### Diferenciais
-- Cache com TTL
-- Retry / timeout
-- Circuit breaker
-- Logs estruturados
-- OpenAPI / Swagger
-
----
-
-## ▶️ Como executar o projeto
-
+### Instalação
 ```bash
-docker-compose up --build
-```
-
-A aplicação ficará disponível em:
-```
-http://localhost:3000
-```
-
----
-
-## 📦 Entrega
-
-- Repositório próprio criado via TEMPLATE
-- README atualizado com:
-  - Diagnóstico
-  - Solução
-  - Decisões técnicas
-
----
-
-Boa sorte 🚀
+npm install
